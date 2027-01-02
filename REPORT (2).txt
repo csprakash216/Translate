@@ -1,0 +1,60 @@
+REPORT: OpApp wrappers for system calls and pthread
+Module ETV_FREELY_OPAPP, version 3.4, compared with version 3.3.1. Date 2027-01-02.
+CHANGES.diff is the difference between these two versions.
+
+
+A. FILES
+   Added    : src/opapp_system.c, src/opapp_system.h     39 wrappers INTR_OPAPP_SYS_...
+              src/opapp_pthread.c, src/opapp_pthread.h   18 wrappers INTR_OPAPP_PTHREAD_...
+              tests/opapp_os_tests.c, tests/check_os_calls.sh, docs/os_wrappers.md
+   Modified : every source file that called the system (only the names of the calls and the includes), CMakeLists.txt,
+              documents
+   Table of all system functions and their wrappers: docs/os_wrappers.md
+
+
+B. STANDARDS
+   The new files follow the coding standard: comment block with flow diagram and example for every function, folds, TABs,
+   argument layout, parameter names, print format.
+
+
+C. SAFETY
+   Every wrapper refuses a missing argument with EINVAL.
+   errno is kept when a failure is printed.
+   Open, Read, Write, FSync, SyncFs and StatVfs are repeated after EINTR. Close is not, a second close() could close a file
+   of another thread. Poll and GetRandom are not, their callers already do it.
+   A failed lock or unlock was ignored before. It is now printed in every build, with file and line of the caller.
+
+
+D. COMPATIBILITY
+   opappif.h is the same file as in 3.3.1.
+   Every function of the module was compared with 3.3.1: identical, except the names of the called functions.
+   The only new behaviour is listed in C.
+
+
+E. BUILD AND TEST
+   gcc and clang, production and debug       : 0 warnings, all 5 tests pass
+   Production with debug prints, trace off, leaf trace : 0 warnings, all tests pass
+   Unit 6554, wrapper 131, trace 976 checks  : 0 failures
+   HTTPS and DNS SRV integration tests       : pass
+   Address, undefined behaviour and thread sanitizer : no report
+   Valgrind, unit and wrapper test           : no error, no leak
+   ARM 32 bit                                : compiled, 0 warnings
+   Direct system calls outside the wrappers  : 0 in the x86-64 library, 0 in the ARM library (64 bit time too).
+                                               The same check finds 102 in version 3.2.
+   Production library, x86-64 text           : 182 KB, version 3.3.1: 177 KB
+   Cost of a traced call with statistics and events : about 108 ns, before about 103 ns. All features off: no difference.
+
+   NOT TESTED: linking and running on ARM, other toolchains, the target box.
+
+
+F. NOT WRAPPED
+   printf(), fflush() and fputs() of the prints. malloc() and free() stay in opapp_memmngr.c, which is their only user.
+   Functions that only work on memory, such as memcpy() and strlen().
+   Calls inside libcurl, c-ares and libxml2. Tests and examples.
+
+
+G. REMARKS
+   1. The compiler option _FORTIFY_SOURCE knows the size of a buffer only inside the function that calls read() or fgets().
+      Behind a wrapper this extra check is lost for these calls. All callers pass the size of their buffer, as before.
+   2. The types of the system (pthread_mutex_t, FILE, struct stat) are used unchanged.
+   3. The deviations of the report for 3.3.1 still apply.
